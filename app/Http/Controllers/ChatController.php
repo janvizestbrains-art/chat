@@ -7,6 +7,7 @@ use App\Events\ActivityCreated;
 use App\Events\ActivityRead;
 use App\Events\ActivityRemove;
 use App\Events\ActivityUpdated;
+use App\Events\Contact;
 use App\Events\LatestMessageDeletedForMe;
 use App\Events\MessageCount;
 use App\Events\MessageDeleteEveryone;
@@ -195,8 +196,56 @@ class ChatController extends Controller
 
         );
 
+        $sender = User::with('employee')->find(auth::id());
+
+        $receiver = User::with('employee')->find($request->reciver_id);
+
+        $sender_archived = ConversationParticipant::where('conversation_id', $conversation->id)
+            ->where('user_id', $sender->id)
+            ->where('is_archived', true)
+            ->exists();
+
+        $receiver_archived = ConversationParticipant::where('conversation_id', $conversation->id)
+            ->where('user_id', $receiver->id)
+            ->where('is_archived', true)
+            ->exists();
+        $unread_count = Message::where("id", $conversation->id)
+            ->where("receiver_id", $receiver->id)
+            ->where("delete_for_everyone", false)
+            ->where("is_read", false)
+            ->count();
 
 
+
+        Contact::dispatch(
+            $sender->id,
+            $receiver->id,
+            $receiver->employee->employment_status,
+            $conversation->id,
+            $receiver->name,
+            $receiver->employee->profile_url ?? '',
+            $message->message,
+            $sender_archived,
+            0,
+            "first"
+
+        );
+
+
+
+        Contact::dispatch(
+            $receiver->id,
+            $sender->id,
+            $sender->employee->employment_status,
+            $conversation->id,
+            $sender->name,
+            $sender->employee?->profile_url,
+            $message->message,
+            $receiver_archived,
+            $unread_count,
+            "first",
+
+        );
 
         return response()->json([
             'status' => true,
@@ -396,31 +445,32 @@ class ChatController extends Controller
     }
     public function messageRead(Request $request)
     {
-        $messages = Message::where('conversation_id', $request->conversation_id)
-            ->where('sender_id', $request->sender_id)
-            ->where('receiver_id', Auth::id())
-            ->where('is_read', false);
+        $message = Message::where('id', $request->message_id)
+            ->where('is_read', false)->first();
 
-        $messages->update([
+        $message->update([
             'is_read' => true,
             'read_at' => now(),
         ]);
 
 
+        $message = $message->first();
 
         MessageRead::dispatch(
-            $request->conversation_id,
-            $request->sender_id
+            $message->conversation_id,
+            $message->sender_id
         );
         UnreadMessage::dispatch(
             auth::id(),
             $this->unreadMessages(auth::id()),
         );
-        $messages = $messages->get();
+
 
         return response()->json([
             'success' => true,
-            'messages' => $messages,
+            'message' => $message,
+            'conversation_id' => $message->conversation_id,
+            'sender_id' => $message->sender_id,
         ]);
     }
     public function messageUpdate(Request $request, $id)
@@ -432,21 +482,18 @@ class ChatController extends Controller
             "message" => $request->message,
             "is_edited" => true,
         ]);
-        if($message->reply_message_id == null)
-        {
+        if ($message->reply_message_id == null) {
 
-        MessageUpdate::dispatch(
-            $message->id,
-            $message->conversation_id,
-            $message->receiver_id,
-            $message->sender_id,
-            $message->message,
-            $message->updated_at,
-            (bool) $message->is_edited,
-        );
-        }
-        else
-        {
+            MessageUpdate::dispatch(
+                $message->id,
+                $message->conversation_id,
+                $message->receiver_id,
+                $message->sender_id,
+                $message->message,
+                $message->updated_at,
+                (bool) $message->is_edited,
+            );
+        } else {
 
 
             MessageReplyUpdate::dispatch(
@@ -454,7 +501,7 @@ class ChatController extends Controller
                 $message->conversation_id,
                 $message->sender_id,
                 $message->receiver_id,
-                 $message->replyMessage->message,
+                $message->replyMessage->message,
                 $message->is_read,
                 $message->updated_at,
                 $message->replyMessage->sender->name,
@@ -641,9 +688,39 @@ class ChatController extends Controller
             'No Messages Yet',
         );
 
+
+
+
+
+        $receiver = ConversationParticipant::where("conversation_id", $request->conversation_id)
+            ->where("user_id", "!=", auth::id())
+            ->first();
+
+        $is_archived = ConversationParticipant::where("conversation_id", $request->conversation_id)
+            ->where("user_id", auth::id())
+            ->where("is_archived", true)
+            ->exists();
+        $receiver->load('user.employee');
+
+        Contact::dispatch(
+            auth::id(),
+            $receiver->user_id,
+            $receiver->user->employee->employment_status,
+            $request->conversation_id,
+            $receiver->user->name,
+            $receiver->user->employee->profile_url,
+            "No Messages Yet.",
+            $is_archived,
+            0,
+            "last",
+        );
+
+
+
+
         return response()->json([
             'success' => true,
-            'message' =>'Chat Cleared',
+            'message' => 'Chat Cleared',
         ]);
     }
     public function messageReact(Request $request)
@@ -966,12 +1043,20 @@ class ChatController extends Controller
 
 
             $unread_count = Message::where("conversation_id", $message_data->conversation_id)->where("receiver_id", $message_data->receiver_id)->where("is_read", false)->count();
-
+            $total_count = Message::where("receiver_id", $message_data->receiver_id)
+                ->where("is_read", false)
+                ->where("delete_for_everyone", false)
+                ->count();
 
             MessageCount::dispatch(
                 $message_data->conversation_id,
                 $message_data->receiver_id,
                 $unread_count
+            );
+
+            UnreadMessage::dispatch(
+                $message_data->receiver_id,
+                $total_count,
             );
 
             MessageLatest::dispatch(
@@ -1052,6 +1137,7 @@ class ChatController extends Controller
                     $activity->updated_at,
                 );
                 $activity_count = Activity::where("user_id", $activity->user_id)->where("is_read", false)
+
                     ->count();
                 ActivityCount::dispatch(
                     $activity->user_id,
@@ -1061,14 +1147,24 @@ class ChatController extends Controller
         }
 
 
-        $unread_count = Message::where("conversation_id", $message_data->conversation_id)->where("receiver_id", $message_data->receiver_id)->where("is_read", false)->count();
+        $unread_count = Message::where("conversation_id", $message_data->conversation_id)->where("receiver_id", $message_data->receiver_id)
+            ->where("is_read", false)
+            ->where("delete_for_everyone", false)
+            ->count();
         //dd($unread_count);
-
+        $total_count = Message::where("receiver_id", $message_data->receiver_id)->where("is_read", false)
+            ->where("delete_for_everyone", false)
+            ->count();
 
         MessageCount::dispatch(
             $message_data->conversation_id,
             $message_data->receiver_id,
             $unread_count
+        );
+
+        UnreadMessage::dispatch(
+            $message_data->receiver_id,
+            $total_count,
         );
 
         MessageLatest::dispatch(

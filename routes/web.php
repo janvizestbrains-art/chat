@@ -37,7 +37,7 @@ Route::POST('/message-remove-react',[ChatController::class,'messageRemoveReact']
 Route::POST('/message-star',[ChatController::class,'messageStar'])->name('messageStar');
 Route::POST('/message-pin',[ChatController::class,'messagePin'])->name('messagePin');
 Route::GET('/get-users',[ChatController::class,'getUsers'])->name('getUsers');
-Route::POST('/message-forward',[ChatController::class,'messageFOrward'])->name('messageForward');
+Route::POST('/message-forward',[ChatController::class,'messageForward'])->name('messageForward');
 Route::POST('/message-reply',[ChatController::class,'messageReply'])->name('messageReply');
 Route::POST('/user-typing',[ChatController::class,'userTyping'])->name('userTyping');
 Route::POST('/chat-archived',[ChatController::class,'chatArchived'])->name('chatArchived');

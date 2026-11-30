@@ -48,6 +48,10 @@ class Message extends Model
     {
         return $this->belongsTo(User::class, 'sender_id');
     }
+    public function receiver():BelongsTo
+    {
+        return $this->belongsTo(User::class,'receiver_id');
+    }
     public function attachments()
 {
     return $this->hasMany(MessageAttachment::class);

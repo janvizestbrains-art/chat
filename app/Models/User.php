@@ -114,4 +114,5 @@ public function getLatestMessageAttribute()
     }
 
 
+
 }

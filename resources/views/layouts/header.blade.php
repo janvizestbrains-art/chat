@@ -24,10 +24,12 @@
                       <span>Chat
 
                       </span>
+                      @if ($messagecount > 0)
+                          <span class="count" id="unreadCount">
 
-                      <span class="count" id="unreadCount">
-                          {{ $messagecount }}
-                      </span>
+                              {{ $messagecount }}
+                          </span>
+                      @endif
 
                   </a>
               </li>

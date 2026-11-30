@@ -565,11 +565,6 @@
             flex-direction: column;
         }
 
-        /* ---------- Activity (static demo) ---------- */
-        /* =========================================
-   ACTIVITY VIEW
-========================================= */
-        /* ---------- Activity ---------- */
         .activity-view {
             display: none;
             flex: 1 1 auto;
@@ -2638,7 +2633,7 @@
                         </div>
                         <button type="button" class="scroll-down" id="scrollDown" aria-label="Scroll to latest">
                             <i class="fas fa-chevron-down"></i>
-                            <span class="badge-new" id="newBadge">0</span>
+                            <span class="badge-new" id="newBadge"></span>
                         </button>
 
                     </div>
@@ -2657,8 +2652,7 @@
                     </div>
 
                     <input type="file" id="imgInput" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
-                    <input type="file" id="docInput" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv"
-                        hidden>
+                    <input type="file" id="docInput" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" hidden>
 
                     <div class="reply-bar" id="replyBar">
                         <span class="bar-line"></span>
@@ -3072,12 +3066,9 @@
                 return;
             }
 
-            // Private channel for the logged-in user
+
             const channel = window.Echo.private(`users.${window.authUserId}`);
 
-            // ------------------------------------
-            // 1. Receive new messages
-            // ------------------------------------
 
             channel.listen('.message.sent', function(event) {
 
@@ -3129,7 +3120,7 @@
                     }
 
                     // Mark incoming message as read
-                    MessageRead(event.conversation_id, event.sender_id);
+                    MessageRead(event.message_id);
 
 
 
@@ -3193,9 +3184,6 @@
 
             });
 
-            // ------------------------------------
-            // 2. Update unread message count
-            // ------------------------------------
 
             channel.listen('.message.count', function(event) {
 
@@ -3213,14 +3201,11 @@
 
                 let badge = contact.find('.unread');
 
-                // If conversation is active, hide unread count
 
-
-                // Update unread count
                 badge.text(event.count);
 
 
-                // Hide if count is zero, otherwise display
+
                 if (Number(event.count) > 0) {
                     badge.show();
                 } else {
@@ -3230,9 +3215,6 @@
             });
 
 
-            // ------------------------------------
-            // 3. Update latest message preview
-            // ------------------------------------
 
             channel.listen('.message.latestmessage', function(event) {
 
@@ -3276,9 +3258,6 @@
             });
 
 
-            // ------------------------------------
-            // 4. Update message read ticks
-            // ------------------------------------
 
             channel.listen('.message.read', function(event) {
 
@@ -3420,7 +3399,7 @@
                 `);
 
 
-                MessageRead(event.conversation_id, event.receiver_id);
+                MessageRead(event.message_id);
 
 
                 if (body.length) {
@@ -3435,7 +3414,7 @@
 
                 console.log('Reply updated:', event);
 
-                // Find conversation pane
+
                 let pane = $('.chat-pane').filter(function() {
                     return Number($(this).data('conversation-id')) ===
                         Number(event.conversation_id);
@@ -3443,39 +3422,39 @@
 
                 if (!pane.length) return;
 
-                // Find existing reply message
+
                 let message = pane.find(
                     '.msg[data-message-id="' + event.message_id + '"]'
                 );
 
                 if (!message.length) return;
 
-                // Format updated time
+
                 let time = new Date(event.updated_at).toLocaleTimeString([], {
                     hour: '2-digit',
                     minute: '2-digit',
                     hour12: true
                 });
 
-                // Preserve existing read ticks
+
                 let oldTicks = message.find('.message-status').prop('outerHTML') || '';
 
-                // Preserve original reply message ID
+
                 let replyMessageId = message.find('.reply-text')
                     .attr('data-reply-message-id') || '';
 
-                // Prepare updated message data
+
                 let messageEvent = {
                     ...event,
                     message: event.message || ''
                 };
 
-                // Render actual message content
+
                 let rendered = ChatMedia.render(messageEvent, '');
 
                 if (!rendered) return;
 
-                // Prepare updated reply bubble
+
                 let updatedHtml = `
         <div class="bubble">
 
@@ -3513,8 +3492,7 @@
         </div>
     `;
 
-                // Replace existing bubble only
-                // Other elements like reactions and menu remain unchanged
+
                 message.find('.bubble').replaceWith(updatedHtml);
 
             });
@@ -3578,8 +3556,10 @@
             });
             channel.listen('.activity.unread.count', function(event) {
 
-                console.log("called activity count");
+                if(event.activity_count > 0)
+            {
                 $("#activityCount").text(event.activity_count);
+            }
             });
 
 
@@ -3724,7 +3704,83 @@
                 activity_item.addClass("read");
             });
 
+
+
+            channel.listen('.contact.change', function(event) {
+
+                console.log(event.position);
+
+                let contacts = $('#contacts');
+                let archive = $('#archive');
+                let unreadHtml = Number(event.unread_count) > 0 ?
+                    `<em class="unread">${event.unread_count}</em>` :
+                    '';
+
+
+                let contactexists = contacts.find(
+                    `.contact[data-user-id="${event.receiver_id}"]`
+                );
+                let archiveexists = archive.find(
+                    `.contact[data-user-id="${event.receiver_id}"]`
+                );
+
+
+
+
+                let imageUrl = event.image_url ?
+                    event.image_url :
+                    `https://ui-avatars.com/api/?name=${encodeURIComponent(event.name)}&background=E0E7FF&color=4338CA&size=128&bold=true`;
+
+                let contacthtml = `
+        <div class="contact active"
+            data-user-id="${event.receiver_id}"
+            data-employee-status="${event.employee_status}"
+            data-conversation-id="${event.conversation_id}"
+            data-name="${event.name}">
+
+            <img class="avatar" src="${imageUrl}">
+
+            <div class="contact-info">
+                <div class="contact-top">
+                    <strong>${event.name}</strong>
+                </div>
+
+                <div class="contact-bottom">
+                    <span class="preview">${event.latestmessage}</span>
+                    ${unreadHtml}
+                </div>
+
+
+
+            </div>
+        </div>
+    `;
+
+
+                contactexists.remove();
+                archiveexists.remove();
+
+                if (event.position == 'first') {
+                    if (event.is_archived) {
+                        archive.prepend(contacthtml);
+                    } else {
+                        contacts.prepend(contacthtml);
+                    }
+                } else {
+                    if (event.is_archived) {
+                        archive.append(contacthtml);
+                    } else {
+                        contacts.append(contacthtml);
+                    }
+                }
+            });
+
+
+
+
         });
+
+
 
 
 
@@ -3832,17 +3888,16 @@
 
         }
 
-        function MessageRead(conversation_id, sender_id) {
+        function MessageRead(message_id) {
             $.ajax({
                 url: "{{ route('messageRead') }}",
                 type: "GET",
                 data: {
-                    conversation_id: conversation_id,
-                    sender_id: sender_id,
+                    message_id: message_id,
                 },
                 success: function(response) {
                     if (response.status) {
-                        loadChat(conversation_id, sender_id);
+                        loadChat(response.conversation_id, response.sender_id);
                     }
                 }
             });
@@ -3953,8 +4008,10 @@
 
                     success: function(response) {
 
-
+                        if(response.activity_count > 0)
+                    {
                         $("#activityCount").text(response.activity_count);
+                    }
 
 
                         if (response.users && response.users.length === 0) {
@@ -4024,7 +4081,7 @@
                         if (receiverId) {
                             $('#contacts .contact[data-user-id="' + receiverId + '"]').addClass('active');
                         }
-                        applyFilters();
+
                     },
                     error: function(xhr) {
                         console.log(xhr.responseJSON || xhr.responseText);
@@ -4074,6 +4131,7 @@
                 }
                 openChat(this);
             });
+
 
             /* ---------- open / load chat ---------- */
             function openChat(contact) {
@@ -4548,7 +4606,7 @@
                         if (response.status === true) {
                             conversationId = response.conversation.id;
                             loadChat(response.conversation.id, receiverId);
-                            loadContacts();
+                            //loadContacts();
                         }
                     },
                     error: function(xhr) {
@@ -4580,7 +4638,7 @@
                         url: "{{ route('readActivity') }}",
                         type: "POST",
                         data: {
-                            "activity_id": activity_id,
+                            "receiver_id": receiver_id,
                             _token: "{{ csrf_token() }}",
                         },
                         success: function(response) {
@@ -6099,6 +6157,7 @@
                         _token: "{{ csrf_token() }}"
                     },
                     success: function(response) {
+
                         loadChat(conversation_id, receiver_id);
                         toast(response.message);
                     }
