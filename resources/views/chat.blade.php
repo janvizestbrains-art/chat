@@ -3420,7 +3420,7 @@
                 `);
 
 
-                MessageRead(event.conversation_id, event.sender_id);
+                MessageRead(event.conversation_id, event.receiver_id);
 
 
                 if (body.length) {
@@ -3430,6 +3430,94 @@
             });
 
 
+
+            channel.listen('.message.reply.update', function(event) {
+
+                console.log('Reply updated:', event);
+
+                // Find conversation pane
+                let pane = $('.chat-pane').filter(function() {
+                    return Number($(this).data('conversation-id')) ===
+                        Number(event.conversation_id);
+                });
+
+                if (!pane.length) return;
+
+                // Find existing reply message
+                let message = pane.find(
+                    '.msg[data-message-id="' + event.message_id + '"]'
+                );
+
+                if (!message.length) return;
+
+                // Format updated time
+                let time = new Date(event.updated_at).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true
+                });
+
+                // Preserve existing read ticks
+                let oldTicks = message.find('.message-status').prop('outerHTML') || '';
+
+                // Preserve original reply message ID
+                let replyMessageId = message.find('.reply-text')
+                    .attr('data-reply-message-id') || '';
+
+                // Prepare updated message data
+                let messageEvent = {
+                    ...event,
+                    message: event.message || ''
+                };
+
+                // Render actual message content
+                let rendered = ChatMedia.render(messageEvent, '');
+
+                if (!rendered) return;
+
+                // Prepare updated reply bubble
+                let updatedHtml = `
+        <div class="bubble">
+
+            <div class="reply-message">
+
+                <div class="reply-message-line"></div>
+
+                <div class="reply-message-content">
+
+                    <strong class="reply-sender">
+                        ${ChatMedia.esc(event.sender_name)}
+                    </strong>
+
+                    <span class="reply-text"
+                          data-reply-message-id="${replyMessageId}">
+                        ${ChatMedia.esc(event.reply_message || '')}
+                    </span>
+
+                </div>
+
+            </div>
+
+            <div class="message-content">
+
+                ${rendered.html}
+
+                <span class="meta">
+                    ${time}
+                    <span class="edited-label">edited</span>
+                    ${oldTicks}
+                </span>
+
+            </div>
+
+        </div>
+    `;
+
+                // Replace existing bubble only
+                // Other elements like reactions and menu remain unchanged
+                message.find('.bubble').replaceWith(updatedHtml);
+
+            });
 
 
             channel.listen('.message.updated', function(event) {

@@ -14,6 +14,7 @@ use App\Events\MessageLatest;
 use App\Events\MessageReact;
 use App\Events\MessageRead;
 use App\Events\MessageReply;
+use App\Events\MessageReplyUpdate;
 use App\Events\MessageSent;
 use App\Events\MessageUpdate;
 use App\Events\NotificationCreated;
@@ -426,10 +427,13 @@ class ChatController extends Controller
     {
         $message = Message::where("id", $id)->firstOrFail();
 
+
         $message->update([
             "message" => $request->message,
             "is_edited" => true,
         ]);
+        if($message->reply_message_id == null)
+        {
 
         MessageUpdate::dispatch(
             $message->id,
@@ -440,6 +444,26 @@ class ChatController extends Controller
             $message->updated_at,
             (bool) $message->is_edited,
         );
+        }
+        else
+        {
+
+
+            MessageReplyUpdate::dispatch(
+                $message->id,
+                $message->conversation_id,
+                $message->sender_id,
+                $message->receiver_id,
+                 $message->replyMessage->message,
+                $message->is_read,
+                $message->updated_at,
+                $message->replyMessage->sender->name,
+                $message->message,
+                $message->link,
+            );
+        }
+
+
 
         return response()->json([
             "success" => true,
