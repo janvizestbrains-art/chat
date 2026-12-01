@@ -20,8 +20,4 @@ class EditEmployee extends EditRecord
 {
     return $this->getResource()::getUrl('index');
 }
-public function afterSave():void
-{
-    $this->record->user->syncRoles($this->data['role']);
-}
 }

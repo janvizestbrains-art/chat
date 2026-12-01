@@ -168,6 +168,7 @@ class EmployeeForm
     )
     ->default('Employee')
     ->native(false)
+     ->hiddenOn('edit')
     ->required(),
 
                 Select::make('employment_status')

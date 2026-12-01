@@ -50,5 +50,4 @@ class ActivityController extends Controller
         );
     }
 
-
 }

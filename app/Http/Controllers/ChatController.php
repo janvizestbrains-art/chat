@@ -809,6 +809,10 @@ class ChatController extends Controller
 
 
 
+
+
+
+
         $message = Message::with('reactions')->where("id", $message->id)->first();
         $reactions = [];
         foreach ($message->reactions as $reaction) {
@@ -1093,19 +1097,8 @@ class ChatController extends Controller
 
             ]);
 
-            if ($message->sender_id  != $message_data->sender_id) {
-                $activity = Activity::create([
-                    "user_id" => $receiverId,
-                    "actor_id" => auth::id(),
-                    "message_id" => $message->id,
-                    "conversation_id" => $message_data->conversation_id,
-                    "type" => "reply",
-                    "content" => $message_data->message,
-                    "is_read" => false,
-                ]);
 
 
-            }
         }
 
 
@@ -1291,4 +1284,7 @@ class ChatController extends Controller
             'users' => $users,
         ]);
     }
+
+
+
 }

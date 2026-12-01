@@ -29,6 +29,7 @@ class GuestController extends Controller
         ])->where("email",$request->email)
         ->first();
      if ($employee->employee->employment_status != "active") {
+
     return redirect()->back()->with(
         "error",
         "Your Account is {$employee->employee->employment_status}. You cannot login."

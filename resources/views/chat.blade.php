@@ -2691,7 +2691,7 @@
                         </button>
                     </form>
                     <!-- Image preview screen -->
-                    <div class="preview-screen" id="previewScreen" style="display: none;">
+                    <div class="preview-screen" id="previewScreen">
                         <div class="preview-top">
                             <i class="fas fa-xmark" id="previewClose" title="Close"></i>
                             <span>Send photo</span>
@@ -3072,14 +3072,20 @@
 
             channel.listen('.message.sent', function(event) {
 
-                if (Number(event.sender_id) === Number(window.authUserId)) {
-                    return;
-                }
+                let senderId = Number(event.sender_id);
+                let receiverId = Number(event.receiver_id);
+                let authId = Number(window.authUserId);
 
                 let pane = $('.chat-pane').filter(function() {
                     return Number($(this).data('conversation-id')) ===
                         Number(event.conversation_id);
                 });
+
+
+
+                if (receiverId !== authId) {
+                    return;
+                }
 
                 if (pane.length && pane.hasClass('active')) {
 
@@ -3093,40 +3099,36 @@
 
                     body.find('.empty-chat').remove();
 
-                    let hasAttachment =
-                        (event.file_type === 'image' || event.file_type === 'document') &&
-                        event.file_path;
-
                     let messageEvent = {
                         ...event,
                         message: (
                             event.message === 'image' ||
-
                             event.message === 'document'
-
                         ) ? '' : (event.message || '')
                     };
 
                     let rendered = ChatMedia.render(messageEvent, time);
 
                     if (rendered.html.trim()) {
+
                         body.append(`
-                    <div class="msg in" data-message-id="${event.message_id}">
-                        <div class="${rendered.cls}">
-                            ${rendered.html}
-                        </div>
-                    </div>
-                `);
+        <div class="msg in" data-message-id="${event.message_id}">
+
+            <div class="${rendered.cls}">
+                ${rendered.html}
+            </div>
+
+        </div>
+        `);
                     }
 
-                    // Mark incoming message as read
+                    // Mark incoming message as read.
                     MessageRead(event.message_id);
-
-
 
                     body.scrollTop(body[0].scrollHeight);
 
                 } else {
+
                     console.log('Message received. Chat is not open.');
                 }
 
@@ -3180,39 +3182,12 @@
                     body.find('.typing-row').remove();
                 }
 
+                if (body.length && body[0]) {
                 body.scrollTop(body[0].scrollHeight);
-
-            });
-
-
-            channel.listen('.message.count', function(event) {
-
-                console.log('Count event:', event);
-
-                let pane = $('.chat-pane').filter(function() {
-                    return Number($(this).data('conversation-id')) ===
-                        Number(event.conversation_id);
-                });
-
-                let contact = $('.contact').filter(function() {
-                    return Number($(this).data('conversation-id')) ===
-                        Number(event.conversation_id);
-                });
-
-                let badge = contact.find('.unread');
-
-
-                badge.text(event.count);
-
-
-
-                if (Number(event.count) > 0) {
-                    badge.show();
-                } else {
-                    badge.hide();
                 }
 
             });
+
 
 
 
@@ -3686,17 +3661,17 @@
             });
             channel.listen(".activity.remove", function(event) {
 
-            console.log("Activity remove received:", event);
+                console.log("Activity remove received:", event);
 
-            let activity_item = $("#activityList .activity-item").filter(
-            function() {
-            return Number($(this).data('activity-id')) === Number(event.activity_id);
-            }
-            );
+                let activity_item = $("#activityList .activity-item").filter(
+                    function() {
+                        return Number($(this).data('activity-id')) === Number(event.activity_id);
+                    }
+                );
 
-            console.log("Found activity:", activity_item.length);
+                console.log("Found activity:", activity_item.length);
 
-            activity_item.remove();
+                activity_item.remove();
             });
 
             channel.listen('.activity.read', function(event) {
@@ -3712,76 +3687,112 @@
 
 
 
+            channel.listen('.message.count', function(event) {
+
+                let count = Number(event.count);
+                let conversationId = Number(event.conversation_id);
+
+                let isChatOpen = $('.chat-pane.active').filter(function() {
+                    return Number($(this).data('conversation-id')) === conversationId;
+                }).length > 0;
+
+                let contact = $('.contact').filter(function() {
+                    return Number($(this).data('conversation-id')) === conversationId;
+                });
+
+                contact.each(function() {
+
+                    let badge = $(this).find('.unread');
+
+                    if (isChatOpen || count <= 0) {
+                        badge.remove();
+                        return;
+                    }
+                    if (!badge.length) {
+                        $(this).find('.contact-bottom').append('<em class="unread"></em>');
+                        badge = $(this).find('.unread');
+                    }
+                    badge.text(count).show();
+                });
+            });
+
+
             channel.listen('.contact.change', function(event) {
 
-                console.log(event.position);
+                console.log('Contact change:', event);
 
                 let contacts = $('#contacts');
                 let archive = $('#archive');
-                let unreadHtml = Number(event.unread_count) > 0 ?
-                    `<em class="unread">${event.unread_count}</em>` :
+
+                let contactexists = $('.contact').filter(function() {
+                    return Number($(this).data('user-id')) ===
+                        Number(event.receiver_id);
+                });
+
+
+                let archiveexists=archive.find(
+                    `.contact[data-user-id="${event.receiver_id}"]`
+                );
+
+
+                let isChatOpen = $('.chat-pane.active').filter(function() {
+                    return Number($(this).data('conversation-id')) ===
+                        Number(event.conversation_id);
+                }).length > 0;
+
+                let activeClass = isChatOpen ? 'active' : '';
+
+
+                let unreadHtml = contactexists.find('.unread').length ?
+                    contactexists.find('.unread').prop('outerHTML') :
                     '';
-
-
-                let contactexists = contacts.find(
-                    `.contact[data-user-id="${event.receiver_id}"]`
-                );
-                let archiveexists = archive.find(
-                    `.contact[data-user-id="${event.receiver_id}"]`
-                );
-
-
 
 
                 let imageUrl = event.image_url ?
                     event.image_url :
                     `https://ui-avatars.com/api/?name=${encodeURIComponent(event.name)}&background=E0E7FF&color=4338CA&size=128&bold=true`;
 
+
                 let contacthtml = `
-        <div class="contact active"
-            data-user-id="${event.receiver_id}"
-            data-employee-status="${event.employee_status}"
-            data-conversation-id="${event.conversation_id}"
-            data-name="${event.name}">
+<div class="contact ${activeClass}" data-user-id="${event.receiver_id}" data-employee-status="${event.employee_status}"
+    data-conversation-id="${event.conversation_id}" data-name="${event.name}">
 
-            <img class="avatar" src="${imageUrl}">
+    <img class="avatar" src="${imageUrl}">
 
-            <div class="contact-info">
-                <div class="contact-top">
-                    <strong>${event.name}</strong>
-                </div>
+    <div class="contact-info">
 
-                <div class="contact-bottom">
-                    <span class="preview">${event.latestmessage}</span>
-                    ${unreadHtml}
-                </div>
-
-
-
-            </div>
+        <div class="contact-top">
+            <strong>${event.name}</strong>
         </div>
-    `;
+
+        <div class="contact-bottom">
+            <span class="preview">${event.latestmessage}</span>
+            ${unreadHtml}
+        </div>
+
+    </div>
+</div>
+`;
 
 
-                contactexists.remove();
+             contactexists.remove();
                 archiveexists.remove();
 
                 if (event.position == 'first') {
-                    if (event.is_archived) {
-                        archive.prepend(contacthtml);
-                    } else {
-                        contacts.prepend(contacthtml);
-                    }
+                if (event.is_archived) {
+                archive.prepend(contacthtml);
                 } else {
-                    if (event.is_archived) {
-                        archive.append(contacthtml);
-                    } else {
-                        contacts.append(contacthtml);
-                    }
+                contacts.prepend(contacthtml);
                 }
+                } else {
+                if (event.is_archived) {
+                archive.append(contacthtml);
+                } else {
+                contacts.append(contacthtml);
+                }
+                }
+
             });
-
-
 
 
         });
@@ -4106,7 +4117,6 @@
 
 
 
-
                 if (employee_status == "active") {
                     $('#terminatedNotice').hide();
                     $('#chatForm').show();
@@ -4168,6 +4178,11 @@
                 let receiver = $('.chat-pane.active').attr('data-user-id');
                 let message = $('#msgInput').val().trim();
                 let employee_status = $('.contact').attr('data-employee-status');
+                let conversationId = Number($(this).data('conversation-id'));
+
+                $('.contact').filter(function() {
+                    return Number($(this).data('conversation-id')) === conversationId;
+                }).find('.unread').remove();
 
 
 
@@ -4390,10 +4405,17 @@
             `;
 
                         chatContent.prepend(html);
+                        let messages = response.data[0].conversation.messages;
+                        let previousDate = '';
+                        let myId = {{ Auth::id() }};
+
+                        if (response.message_draft) {
+                            $('#msgInput').val(response.message_draft.draft);
+                        }
 
                         let body = chatContent.find('.chat-body');
 
-                        if (response.status === false || !response.data.length) {
+                        if (response.status === false || !response.data.length || messages.length == 0) {
 
                             body.html(`
                     <div class="empty-chat">
@@ -4406,13 +4428,7 @@
                             return;
                         }
 
-                        let messages = response.data[0].conversation.messages;
-                        let previousDate = '';
-                        let myId = {{ Auth::id() }};
 
-                        if (response.message_draft) {
-                            $('#msgInput').val(response.message_draft.draft);
-                        }
 
 
 
