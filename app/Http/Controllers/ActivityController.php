@@ -49,32 +49,6 @@ class ActivityController extends Controller
             ]
         );
     }
-    public function readMessageActivity(Request $request)
-    {
-        Activity::where("message_id", $request->message_id)
-            ->where("user_id", auth::id())
-            ->where("is_read", false)
-            ->update([
-                "is_read" => true,
-            ]);
-        $activity_count = Activity::where("user_id", auth::id())
-            ->where("is_read", false)->count();
-        ActivityCount::dispatch(
-            auth::id(),
-            $activity_count,
-        );
-
-        $activityIds = Activity::where('message_id', $request->message_id)
-            ->where('user_id', auth::id())
-            ->where('is_read', false)
-            ->pluck('id');
-        foreach ($activityIds as $activityId) {
-            ActivityRead::dispatch($activityId, auth::id());
-        }
-        return response()->json([
-            "success" => true,
-        ]);
-    }
 
 
 }

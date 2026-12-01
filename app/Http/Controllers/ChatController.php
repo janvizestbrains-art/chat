@@ -315,28 +315,28 @@ class ChatController extends Controller
                     'is_read' => true,
                     'read_at' => now(),
                 ]);
-            Activity::where("conversation_id", $request->conversationId)
-                ->where("user_id", auth::id())
-                ->where("is_read", false)
-                ->update([
-                    'is_read' => true,
-
-                ]);
-            $activity_count = Activity::where("user_id", auth::id())
-                ->where("is_read", false)->count();
-            ActivityCount::dispatch(
-                auth::id(),
-                $activity_count,
-            );
             $activityIds = Activity::where('conversation_id', $request->conversationId)
                 ->where('user_id', Auth::id())
                 ->where('is_read', false)
                 ->pluck('id');
+
+            Activity::whereIn('id', $activityIds)
+                ->update([
+                    'is_read' => true,
+                ]);
+
+            $activity_count = Activity::where('user_id', Auth::id())
+                ->where('is_read', false)
+                ->count();
+
+            ActivityCount::dispatch(
+                Auth::id(),
+                $activity_count
+            );
+
             foreach ($activityIds as $activityId) {
                 ActivityRead::dispatch($activityId, Auth::id());
             }
-
-
 
             MessageRead::dispatch(
                 $request->conversationId,
@@ -594,23 +594,7 @@ class ChatController extends Controller
             })
             ->latest()->first();
 
-        // $activity_ids = Activity::where("message_id", $request->messageId)->pluck('id');
-        // foreach ($activity_ids as $activity_id) {
-        //     $data = Activity::where("id", $activity_id)->first();
-        //     $data->delete();
-        //     ActivityRemove::dispatch(
-        //         $data->id,
-        //         $data->user_id,
 
-        //     );
-        // }
-
-        // $activity_count = Activity::where("user_id", $data->user_id)->where("is_read", false)->count();
-
-        // ActivityCount::dispatch(
-        //     $data->user_id,
-        //     $activity_count
-        // );
 
         MessageDeleteEveryone::dispatch(
             $request->messageId,
@@ -1121,28 +1105,6 @@ class ChatController extends Controller
                 ]);
 
 
-
-
-                ActivityCreated::dispatch(
-                    $activity->id,
-                    $activity->conversation_id,
-                    $activity->message_id,
-                    $activity->user_id,
-                    auth::id(),
-                    auth::user()->name,
-                    $activity->message->message,
-                    $activity->type,
-                    $activity->content,
-                    $activity->is_read,
-                    $activity->updated_at,
-                );
-                $activity_count = Activity::where("user_id", $activity->user_id)->where("is_read", false)
-
-                    ->count();
-                ActivityCount::dispatch(
-                    $activity->user_id,
-                    $activity_count,
-                );
             }
         }
 

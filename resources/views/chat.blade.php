@@ -3556,10 +3556,12 @@
             });
             channel.listen('.activity.unread.count', function(event) {
 
-                if(event.activity_count > 0)
-            {
-                $("#activityCount").text(event.activity_count);
-            }
+
+                if (Number(event.activity_count) > 0) {
+                    $("#activityCount").text(event.activity_count);
+                } else {
+                    $("#activityCount").text("");
+                }
             });
 
 
@@ -3684,13 +3686,17 @@
             });
             channel.listen(".activity.remove", function(event) {
 
-                console.log("call activity remove");
-                let activity_item = $("#activityList .activity-item").filter(
-                    function() {
-                        return Number($(this).data('activity-id')) === event
-                            .activity_id;
-                    });
-                activity_item.remove();
+            console.log("Activity remove received:", event);
+
+            let activity_item = $("#activityList .activity-item").filter(
+            function() {
+            return Number($(this).data('activity-id')) === Number(event.activity_id);
+            }
+            );
+
+            console.log("Found activity:", activity_item.length);
+
+            activity_item.remove();
             });
 
             channel.listen('.activity.read', function(event) {
@@ -4008,10 +4014,9 @@
 
                     success: function(response) {
 
-                        if(response.activity_count > 0)
-                    {
-                        $("#activityCount").text(response.activity_count);
-                    }
+                        if (response.activity_count > 0) {
+                            $("#activityCount").text(response.activity_count);
+                        }
 
 
                         if (response.users && response.users.length === 0) {
@@ -4199,22 +4204,43 @@
 
             });
 
-            $(document).on('click', '.reaction-item.mine', function() {
-                let messageId = $(this).closest('.msg').attr('data-message-id');
-                console.log(messageId);
+            $(document).on('click', '.reaction-item.mine', function(e) {
+
+                e.preventDefault();
+                e.stopPropagation();
+
+                let reaction = $(this);
+                let messageId = reaction.closest('.msg').data('message-id');
+
+                // Prevent multiple clicks while request is processing
+                if (reaction.data('removing')) {
+                    return;
+                }
+
+                reaction.data('removing', true);
+
                 $.ajax({
                     url: "{{ route('messageRemoveReact') }}",
                     type: "POST",
                     data: {
-                        "messageId": messageId,
+                        messageId: messageId,
                         _token: "{{ csrf_token() }}"
                     },
+
                     success: function(response) {
-                        updateReact(response.message_id, response.reactions);
-                    }
+
+                        if (response.success) {
+                            updateReact(
+                                response.message_id,
+                                response.reactions
+                            );
+                        }
+
+                    },
+
+
 
                 });
-
 
             });
 
@@ -4615,16 +4641,7 @@
                 });
             }
 
-            function messageActivityRead(message_id) {
-                $.ajax({
-                    "url": "{{ route('readMessageActivity') }}",
-                    "type": "POST",
-                    "data": {
-                        message_id: message_id,
-                        _token: "{{ csrf_token() }}",
-                    },
-                });
-            }
+
 
 
             $(document).on('click', '.activity-item', function() {
@@ -4633,20 +4650,20 @@
                 let message_id = $(this).attr('data-message-id');
                 let activity_id = $(this).attr('data-activity-id');
                 let has_read = $(this).hasClass('unread');
-                if (has_read) {
-                    $.ajax({
-                        url: "{{ route('readActivity') }}",
-                        type: "POST",
-                        data: {
-                            "receiver_id": receiver_id,
-                            _token: "{{ csrf_token() }}",
-                        },
-                        success: function(response) {
+                // if (has_read) {
+                //     $.ajax({
+                //         url: "{{ route('readActivity') }}",
+                //         type: "POST",
+                //         data: {
+                //             "receiver_id": receiver_id,
+                //             _token: "{{ csrf_token() }}",
+                //         },
+                //         success: function(response) {
 
-                        },
-                    });
+                //         },
+                //     });
 
-                }
+                // }
                 loadChat(conversation_id, receiver_id, message_id);
 
             });
@@ -6271,10 +6288,6 @@
             });
 
             // click my own reaction pill = remove it (same emoji sent again via your reactTo())
-            $(document).on('click', '.reaction-item.mine', function(e) {
-                e.stopPropagation();
-                reactTo($(this).closest('.msg')[0], $(this).attr('data-emo'));
-            });
 
             window.addEventListener('resize', closeMsgMenu);
 
